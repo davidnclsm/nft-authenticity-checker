@@ -99,11 +99,24 @@ body {
 .match .thumb { width: 72px; height: 72px; }
 
 /* Hash-Vergleich */
-.hashcmp { margin-top: 12px; font-family: var(--mono); font-size: 13px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-.hashcmp div { word-break: break-all; }
-.hashcmp .lbl { font-family: var(--sans); font-size: 12px; color: var(--muted); margin-top: 6px; }
-.hashcmp .lbl:first-child { margin-top: 0; }
-.hashcmp .d { background: #ffd7d3; color: var(--bad); border-radius: 2px; }
+/* Gegenüberstellung SHA-256 vs. dHash */
+.cmp { margin-top: 14px; display: grid; gap: 12px; }
+.cmp-block { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.cmp-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.cmp-head b { font-size: 16px; }
+.cmp-head span { font-size: 13px; color: var(--muted); }
+.cmp-row { display: grid; grid-template-columns: 88px 1fr; gap: 10px; align-items: baseline; margin: 3px 0; }
+.cmp-row .who { font-size: 13px; color: var(--muted); }
+.cmp-row code { font-family: var(--mono); font-size: 14px; word-break: break-all; line-height: 1.45; }
+.cmp-row .d { background: #ffd7d3; color: var(--bad); border-radius: 2px; }
+.cmp-result { margin-top: 8px; font-size: 14px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.cmp-result.bad { color: var(--bad); }
+.cmp-result.ok { color: var(--ok); }
+.bits { display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; margin: 10px 0 2px 98px; max-width: 420px; }
+.bit { aspect-ratio: 1; border-radius: 2px; }
+.bit.b0 { background: #e9e7e1; }
+.bit.b1 { background: #9da1ad; }
+.bit.diff { background: var(--bad); }
 
 /* Schalter für die Erweiterung */
 .toggle { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 15px; color: var(--muted); cursor: pointer; user-select: none; }

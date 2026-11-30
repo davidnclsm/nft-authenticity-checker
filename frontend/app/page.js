@@ -376,13 +376,17 @@ function CheckCard({ contract, tokens, previews, label, onRefresh }) {
           <div className="match">
             <Thumb src={previews[res.similar.token.imageHash]} />
             <div>
-              <p>
-                Perceptual Hash: nur <b>{res.similar.dist} von 64 Bit</b> unterschiedlich → visuell (fast) identisch.
-              </p>
+              <p>Für den Smart Contract eine andere Datei – fürs Auge fast dasselbe Bild.</p>
               <p>Ersteller des Originals: {label(res.similar.token.creator)}</p>
             </div>
           </div>
-          <HashCompare a={res.similar.token.imageHash} b={file.sha} />
+          <HashCompare
+            tokenId={res.similar.token.id}
+            shaA={res.similar.token.imageHash}
+            shaB={file.sha}
+            dA={res.similar.token.metadata?.dHash}
+            dB={file.dHash}
+          />
         </div>
       )}
       {perceptual && res && !res.registered && !similarHit && tokens.length > 0 && (
@@ -451,18 +455,54 @@ function Thumb({ src }) {
   return src ? <img className="thumb" src={src} alt="" /> : <div className="thumb empty" style={{ fontSize: 18 }}>?</div>;
 }
 
-/** Zeigt zwei SHA-256-Hashes untereinander und markiert jedes abweichende Zeichen. */
-function HashCompare({ a, b }) {
-  const x = a.replace(/^0x/, "");
-  const y = b.replace(/^0x/, "");
-  const n = differingChars(a, b);
+/** Markiert jedes Zeichen von b, das sich von a an derselben Stelle unterscheidet. */
+function Diff({ a, b }) {
+  return [...b].map((c, i) => <span key={i} className={c !== a[i] ? "d" : ""}>{c}</span>);
+}
+
+/** 64-Bit-Hex-Wert als Bitfolge. */
+const toBits = (hex) => BigInt("0x" + hex).toString(2).padStart(64, "0");
+
+/**
+ * Stellt SHA-256 (prüft der Contract) und dHash (Perceptual Hash) für Original und Kopie
+ * gegenüber – jeweils mit markierten Unterschieden.
+ */
+function HashCompare({ tokenId, shaA, shaB, dA, dB }) {
+  const x = shaA.replace(/^0x/, "");
+  const y = shaB.replace(/^0x/, "");
+  const shaDiff = differingChars(shaA, shaB);
+  const bitsA = dA ? toBits(dA) : null;
+  const bitsB = dB ? toBits(dB) : null;
+  const bitDiff = dA && dB ? hammingDistance(dA, dB) : null;
+
   return (
-    <div className="hashcmp">
-      <div className="lbl">SHA-256 Original (on-chain)</div>
-      <div>{x}</div>
-      <div className="lbl">SHA-256 dieser Datei</div>
-      <div>{[...y].map((c, i) => <span key={i} className={c !== x[i] ? "d" : ""}>{c}</span>)}</div>
-      <div className="lbl">{n} von 64 Zeichen unterschiedlich → für den Smart Contract eine völlig andere Datei</div>
+    <div className="cmp">
+      <div className="cmp-block">
+        <div className="cmp-head">
+          <b>SHA-256</b>
+          <span>Fingerabdruck der Datei · prüft der Smart Contract</span>
+        </div>
+        <div className="cmp-row"><span className="who">NFT #{tokenId}</span><code>{x}</code></div>
+        <div className="cmp-row"><span className="who">Diese Datei</span><code><Diff a={x} b={y} /></code></div>
+        <div className="cmp-result bad">{shaDiff} von 64 Zeichen anders → für den Contract eine <b>völlig andere Datei</b></div>
+      </div>
+
+      {bitsA && bitsB && (
+        <div className="cmp-block">
+          <div className="cmp-head">
+            <b>dHash</b>
+            <span>Fingerabdruck des Aussehens · Perceptual Hash, off-chain</span>
+          </div>
+          <div className="cmp-row"><span className="who">NFT #{tokenId}</span><code>{dA}</code></div>
+          <div className="cmp-row"><span className="who">Diese Datei</span><code><Diff a={dA} b={dB} /></code></div>
+          <div className="bits" aria-label={`${bitDiff} von 64 Bit unterschiedlich`}>
+            {[...bitsB].map((bit, i) => (
+              <span key={i} className={bit !== bitsA[i] ? "bit diff" : `bit b${bit}`} />
+            ))}
+          </div>
+          <div className="cmp-result ok">nur {bitDiff} von 64 Bit anders → fürs Auge <b>fast dasselbe Bild</b></div>
+        </div>
+      )}
     </div>
   );
 }
