@@ -24,6 +24,11 @@ export default function Home() {
   // Vorschaubilder: Hash -> Object-URL (nur im Browser, das Bild liegt NICHT auf der Blockchain)
   const [previews, setPreviews] = useState({});
 
+  // Gespeicherte Vorschaubilder laden, damit sie ein Neuladen der Seite überstehen
+  useEffect(() => {
+    setPreviews(loadStoredPreviews());
+  }, []);
+
   // ---------- Verbindung & Daten ----------
   const refresh = useCallback(async (c = contract) => {
     if (!c) return;
@@ -69,7 +74,13 @@ export default function Home() {
   };
   const me = accounts[active];
 
-  const rememberPreview = (hash, url) => setPreviews((p) => (p[hash] ? p : { ...p, [hash]: url }));
+  const rememberPreview = (hash, url) =>
+    setPreviews((p) => {
+      if (!url || p[hash]) return p;
+      const next = { ...p, [hash]: url };
+      storePreviews(next);
+      return next;
+    });
 
   return (
     <main className="page">
@@ -207,7 +218,7 @@ function MintCard({ contract, me, label, onMinted }) {
         .find((e) => e?.name === "ImageRegistered");
       const tokenId = Number(event.args.tokenId);
       setResult({ kind: "ok", tokenId, owner: me.address, tx: receipt.hash, block: receipt.blockNumber, gas: receipt.gasUsed });
-      await onMinted(tokenId, file.sha, file.url);
+      await onMinted(tokenId, file.sha, file.thumb ?? file.url);
     } catch (err) {
       const revert = decodeRevert(err, contract);
       if (revert?.name === "AlreadyRegistered") {
@@ -410,8 +421,45 @@ function CheckCard({ contract, tokens, previews, label, onRefresh }) {
 
 /** Berechnet beide Hashes und eine Vorschau für eine Datei. */
 async function analyze(f) {
-  const [sha, dHash] = await Promise.all([sha256File(f), dHashFile(f)]);
-  return { name: f.name, size: f.size, url: URL.createObjectURL(f), sha, dHash };
+  const [sha, dHash, thumb] = await Promise.all([sha256File(f), dHashFile(f), makeThumb(f)]);
+  return { name: f.name, size: f.size, url: URL.createObjectURL(f), sha, dHash, thumb };
+}
+
+// ---------- Vorschaubilder (nur im Browser, NICHT auf der Blockchain) ----------
+// Gespeichert als kleines JPEG im localStorage, Schlüssel = SHA-256 der Datei.
+// Gleiche Datei = gleicher Hash, daher bleiben die Einträge auch nach einem Neustart der Chain gültig.
+const PREVIEW_KEY = "nft-demo-previews";
+
+/** Verkleinert ein Bild auf max. 160 px Kantenlänge und liefert es als data:-URL. */
+async function makeThumb(f) {
+  try {
+    const bitmap = await createImageBitmap(f);
+    const scale = Math.min(1, 160 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } catch {
+    return null;
+  }
+}
+
+function loadStoredPreviews() {
+  try {
+    return JSON.parse(localStorage.getItem(PREVIEW_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function storePreviews(map) {
+  try {
+    localStorage.setItem(PREVIEW_KEY, JSON.stringify(map));
+  } catch {
+    // Speicher voll oder gesperrt: Vorschauen gelten dann nur bis zum Neuladen
+  }
 }
 
 function DropZone({ file, onFile, onClear }) {
